@@ -5,78 +5,110 @@ function TodoForm() {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState([]);
   const [taskInput, setTaskInput] = useState("");
-  const [editId, setEditId] = useState(null);
+  const [editId, setEditId] = useState(null); //  Track editing task
   const [editText, setEditText] = useState("");
+  const token = localStorage.getItem("token");
 
-  // Load tasks from localStorage
+  //  Load tasks from MongoDB
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem("tasks")) || [];
-    setTasks(saved);
-  }, []);
+    async function fetchTodos() {
+      try {
+        const res = await fetch("http://localhost:5000/todos", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("Failed to fetch todos");
+        const data = await res.json();
+        setTasks(data);
+      } catch (error) {
+        console.error("Error loading todos:", error);
+      }
+    }
+    fetchTodos();
+  }, [token]);
 
-  // Save tasks to localStorage whenever tasks change
-  useEffect(() => {
-    localStorage.setItem("tasks", JSON.stringify(tasks));
-  }, [tasks]);
-
-  const handleAdd = () => {
+  //  Add Task
+  const handleAdd = async () => {
     if (!taskInput.trim()) return;
-    setTasks([...tasks, { id: Date.now(), text: taskInput, completed: false }]);
+    const res = await fetch("http://localhost:5000/todos", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ text: taskInput }),
+    });
+    const newTask = await res.json();
+    setTasks([...tasks, newTask]);
     setTaskInput("");
   };
 
-  const handleDelete = (id) => {
-    setTasks(tasks.filter((t) => t.id !== id));
+  //  Delete Task
+  const handleDelete = async (id) => {
+    await fetch(`http://localhost:5000/todos/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    setTasks(tasks.filter((t) => t._id !== id));
   };
 
-  const handleToggle = (id) => {
-    setTasks(
-      tasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
-    );
+  //  Toggle Complete
+  const handleToggle = async (id) => {
+    const task = tasks.find((t) => t._id === id);
+    const updated = await fetch(`http://localhost:5000/todos/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ completed: !task.completed }),
+    });
+    const data = await updated.json();
+    setTasks(tasks.map((t) => (t._id === id ? data : t)));
   };
 
-  const handleEdit = (id) => {
-    const task = tasks.find((t) => t.id === id);
+  //  Start Editing
+  const handleEdit = (id, currentText) => {
     setEditId(id);
-    setEditText(task.text);
+    setEditText(currentText);
   };
 
-  const handleSaveEdit = () => {
-    if (!editText.trim()) return;
-    setTasks(
-      tasks.map((t) => (t.id === editId ? { ...t, text: editText } : t))
-    );
+  //  Save Edited Task
+  const handleSave = async (id) => {
+    const res = await fetch(`http://localhost:5000/todos/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ text: editText }),
+    });
+    const updated = await res.json();
+    setTasks(tasks.map((t) => (t._id === id ? updated : t)));
     setEditId(null);
     setEditText("");
   };
 
-  const handleCancelEdit = () => {
-    setEditId(null);
-    setEditText("");
-  };
-
+  //  Logout
   const handleLogout = () => {
-    localStorage.removeItem("tasks");
-    setTasks([]);
-    navigate("/"); // redirect to login
+    localStorage.removeItem("token");
+    navigate("/");
   };
 
   return (
-     <div className="min-h-screen flex items-center justify-center bg-gray-400 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-400 p-4">
       <div className="bg-white rounded-2xl shadow-lg w-full max-w-md p-6">
-        <h1 className="text-2xl font-bold text-center mb-4 text-blue-600"> My To-Do App </h1>
+        <h1 className="text-2xl font-bold text-center mb-4 text-blue-600">
+          My To-Do App
+        </h1>
 
-        {/* Logout */}
-        <div className="flex  mb-4">
-          <button
-            onClick={handleLogout}
-            className="bg-gray-700 text-white px-4 py-1 rounded hover:bg-gray-800"
-          >
-            Logout
-          </button>
-        </div>
+        <button
+          onClick={handleLogout}
+          className="bg-gray-700 text-white px-4 py-1 rounded hover:bg-gray-800 mb-4"
+        >
+          Logout
+        </button>
 
-        {/* Add Task */}
+        {/* Add Task Input */}
         <div className="flex mb-4 gap-2">
           <input
             type="text"
@@ -93,71 +125,67 @@ function TodoForm() {
           </button>
         </div>
 
-        {/* Tasks List */}
+        {/* Task List */}
         <ul className="space-y-2">
           {tasks.map((task) => (
             <li
-              key={task.id}
+              key={task._id}
               className="flex items-center justify-between bg-gray-100 p-3 rounded"
             >
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={task.completed}
-                  onChange={() => handleToggle(task.id)}
+                  onChange={() => handleToggle(task._id)}
                 />
-                {editId === task.id ? (
+                {editId === task._id ? (
                   <input
                     type="text"
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
-                    className="border border-gray-400 p-1 rounded"
+                    className="border p-1 rounded"
                   />
                 ) : (
                   <span
                     className={`${
-                      task.completed ? "line-through text-green-600" : ""
+                      task.completed ? " text-green-600" : ""
                     }`}
+                     
                   >
+                  
                     {task.text}
+
+                     {task.completed && (
+              <span className="ml-2 text-sm text-green-700 font-semibold">
+                 Completed
+                        </span>
+                         )}
                   </span>
                 )}
               </div>
 
               <div className="flex gap-2">
-                {editId === task.id ? (
-                  <>
-                    <button
-                      onClick={handleSaveEdit}
-                      className="bg-blue-600 text-white px-2 py-1 rounded"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={handleCancelEdit}
-                      className="bg-gray-600 text-white px-2 py-1 rounded"
-                    >
-                      Cancel
-                    </button>
-                  </>
+                {editId === task._id ? (
+                  <button
+                    onClick={() => handleSave(task._id)}
+                    className="bg-green-500 text-white px-2 py-1 rounded"
+                  >
+                    Save
+                  </button>
                 ) : (
-                  <>
-                    {!task.completed && (
-                      <button
-                        onClick={() => handleEdit(task.id)}
-                        className="bg-yellow-500 text-white px-2 py-1 rounded"
-                      >
-                        Edit
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleDelete(task.id)}
-                      className="bg-red-500 text-white px-2 py-1 rounded"
-                    >
-                      Delete
-                    </button>
-                  </>
+                  <button
+                    onClick={() => handleEdit(task._id, task.text)}
+                    className="bg-yellow-500 text-white px-2 py-1 rounded"
+                  >
+                    Edit
+                  </button>
                 )}
+                <button
+                  onClick={() => handleDelete(task._id)}
+                  className="bg-red-500 text-white px-2 py-1 rounded"
+                >
+                  Delete
+                </button>
               </div>
             </li>
           ))}
