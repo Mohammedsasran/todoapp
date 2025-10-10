@@ -15,6 +15,7 @@ router.post("/", authMiddleware, async (req, res) => {
 });
 
 router.get("/", authMiddleware, async (req, res) => {
+
   try {
     const todos = await Todo.find({ userId: req.userId });
     res.json(todos);

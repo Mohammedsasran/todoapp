@@ -7,8 +7,9 @@ export default function Signup({}) {
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
 
-  const handleSignup = async () => {
-    console.log(username, email, password);
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    // console.log(username, email, password);
 
     try {
       const res = await fetch("http://localhost:5000/auth/signup", {
@@ -18,8 +19,10 @@ export default function Signup({}) {
       });
       const data = await res.json();
 
-      if (data.message === "Signup successful!") {
-        alert("Account created! Please login.");
+      // console.log(data);
+      
+      if (data.message) {
+        alert(data.message);
         navigate("/"); //  navigate to Login page
       } else {
         alert(data.message || "Signup failed");
@@ -43,7 +46,7 @@ export default function Signup({}) {
               onChange={(e) => setUsername(e.target.value)}
               className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
               placeholder="Enter your name"
-               required
+              required
             />
           </div>
 
@@ -55,7 +58,7 @@ export default function Signup({}) {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
               placeholder="Enter your email"
-               required
+              required
             />
           </div>
 

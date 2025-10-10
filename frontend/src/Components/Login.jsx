@@ -6,7 +6,9 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
 
-  const handleLogin = async () => {
+  const handleLogin = async (e) => {
+    e.preventDefault();
+
     try {
       const res = await fetch("http://localhost:5000/auth/login", {
         method: "POST",
